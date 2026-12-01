@@ -1,0 +1,11 @@
+Manifest-Version: 1.0
+Created-By: 27.0.1.0.3 (Oracle Corporation)
+
+Name: AndroidManifest.xml
+SHA-384-Digest: XWkc0Ks1hlOvfM8inJc01L0xnG8GpA9lvuDI45mcmvNaszcDBXPpZGtt
+ Y6JxtjkF
+
+Name: classes.dex
+SHA-384-Digest: mFUwoOBReyRC8jmAeNUFBdGLVgHsCoGhvWtWcsiPV5jqD8KrGjNIOGhS
+ rb1zSeBk
+

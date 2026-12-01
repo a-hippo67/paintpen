@@ -1,0 +1,9 @@
+version: 3.0.3
+apkFileName: paintpen.apk
+isFrameworkApk: false
+usesFramework:
+  ids:
+    - 1
+sdkInfo:
+  minSdkVersion: '14'
+  targetSdkVersion: '28'
