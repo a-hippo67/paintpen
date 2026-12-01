@@ -1,0 +1,4 @@
+android/tools/
+android/build/classes/
+android/build/dex/
+out/paintpen-unsigned.apk
