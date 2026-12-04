@@ -33,7 +33,7 @@
         }
     .end annotation
 
-    .line 167
+    .line 168
     iput-object p1, p0, Lcom/gcx/paintpen/MainActivity$2;->this$0:Lcom/gcx/paintpen/MainActivity;
 
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
@@ -46,7 +46,7 @@
 .method public onClick(Landroid/view/View;)V
     .locals 0
 
-    .line 168
+    .line 169
     iget-object p1, p0, Lcom/gcx/paintpen/MainActivity$2;->this$0:Lcom/gcx/paintpen/MainActivity;
 
     invoke-static {p1}, Lcom/gcx/paintpen/MainActivity;->-$$Nest$mconnectNow(Lcom/gcx/paintpen/MainActivity;)V

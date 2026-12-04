@@ -7,10 +7,13 @@ namespace pp {
 static const char MAGIC[4] = { 'P', 'P', 'E', 'N' };
 static const uint8_t MSG_FRAME_FULL = 0x01;
 static const uint8_t MSG_FRAME_ROI  = 0x02;
+static const uint8_t MSG_FRAME_DIFF = 0x03;   // changed-pixels patch; coords are IMAGE pixels
 static const uint8_t MSG_PEN        = 0x10;
 static const uint8_t MSG_TOUCH      = 0x11;
 static const uint8_t MSG_VIEWPORT   = 0x12;
+static const uint8_t MSG_PEN_BATCH  = 0x13;   // count:uint16 + N x EventMsg
 static const uint8_t MSG_CONFIG     = 0x20;
+static const uint8_t MSG_INJECT_LOG = 0x21;   // diagnostics: recent injections
 static const uint8_t MSG_PING       = 0x30;
 static const uint8_t MSG_PONG       = 0x31;
 
@@ -40,7 +43,9 @@ struct ViewportMsg {
 };
 struct ConfigMsg {
     uint8_t  roiEnabled, quality, fps, stylusMode;
-    uint16_t scalePercent, pad;
+    uint16_t scalePercent;
+    uint8_t  flags;        // bit0=batchPen, bit1=diffMode
+    uint8_t  streamCount;  // 1..10 screen streams
 };
 #pragma pack(pop)
 

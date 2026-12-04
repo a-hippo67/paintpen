@@ -33,7 +33,7 @@
         }
     .end annotation
 
-    .line 69
+    .line 73
     iput-object p1, p0, Lcom/gcx/paintpen/MainActivity$1;->this$0:Lcom/gcx/paintpen/MainActivity;
 
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
@@ -46,7 +46,7 @@
 .method public onHost(Ljava/lang/String;I)V
     .locals 2
 
-    .line 71
+    .line 75
     iget-object v0, p0, Lcom/gcx/paintpen/MainActivity$1;->this$0:Lcom/gcx/paintpen/MainActivity;
 
     invoke-static {v0}, Lcom/gcx/paintpen/MainActivity;->-$$Nest$fgethomePanel(Lcom/gcx/paintpen/MainActivity;)Landroid/widget/LinearLayout;
@@ -59,6 +59,6 @@
 
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->post(Ljava/lang/Runnable;)Z
 
-    .line 74
+    .line 78
     return-void
 .end method

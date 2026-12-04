@@ -3,7 +3,7 @@
 .source "MainActivity.java"
 
 # interfaces
-.implements Ljava/lang/Runnable;
+.implements Lcom/gcx/paintpen/NetClient$Listener;
 
 
 # annotations
@@ -20,22 +20,18 @@
 # instance fields
 .field final synthetic this$0:Lcom/gcx/paintpen/MainActivity;
 
-.field final synthetic val$host:Ljava/lang/String;
-
-.field final synthetic val$nc:Lcom/gcx/paintpen/NetClient;
+.field final synthetic val$holder:[Lcom/gcx/paintpen/NetClient;
 
 
 # direct methods
-.method constructor <init>(Lcom/gcx/paintpen/MainActivity;Lcom/gcx/paintpen/NetClient;Ljava/lang/String;)V
+.method constructor <init>(Lcom/gcx/paintpen/MainActivity;[Lcom/gcx/paintpen/NetClient;)V
     .locals 0
     .annotation system Ldalvik/annotation/MethodParameters;
         accessFlags = {
             0x8010,
-            0x1010,
             0x1010
         }
         names = {
-            null,
             null,
             null
         }
@@ -47,10 +43,8 @@
         }
     .end annotation
 
-    .line 306
-    iput-object p2, p0, Lcom/gcx/paintpen/MainActivity$7;->val$nc:Lcom/gcx/paintpen/NetClient;
-
-    iput-object p3, p0, Lcom/gcx/paintpen/MainActivity$7;->val$host:Ljava/lang/String;
+    .line 296
+    iput-object p2, p0, Lcom/gcx/paintpen/MainActivity$7;->val$holder:[Lcom/gcx/paintpen/NetClient;
 
     iput-object p1, p0, Lcom/gcx/paintpen/MainActivity$7;->this$0:Lcom/gcx/paintpen/MainActivity;
 
@@ -61,37 +55,78 @@
 
 
 # virtual methods
-.method public run()V
-    .locals 5
+.method public onFrame(IIIIIIII[B)V
+    .locals 11
 
-    .line 308
-    iget-object v0, p0, Lcom/gcx/paintpen/MainActivity$7;->val$nc:Lcom/gcx/paintpen/NetClient;
+    .line 299
+    iget-object v0, p0, Lcom/gcx/paintpen/MainActivity$7;->val$holder:[Lcom/gcx/paintpen/NetClient;
 
-    iget-object v1, p0, Lcom/gcx/paintpen/MainActivity$7;->val$host:Ljava/lang/String;
+    const/4 v1, 0x0
 
-    iget-object v2, p0, Lcom/gcx/paintpen/MainActivity$7;->this$0:Lcom/gcx/paintpen/MainActivity;
+    aget-object v0, v0, v1
 
-    invoke-static {v2}, Lcom/gcx/paintpen/MainActivity;->-$$Nest$fgetport(Lcom/gcx/paintpen/MainActivity;)I
-
-    move-result v2
-
-    invoke-virtual {v0, v1, v2}, Lcom/gcx/paintpen/NetClient;->connect(Ljava/lang/String;I)Z
-
-    move-result v0
-
-    .line 309
     iget-object v1, p0, Lcom/gcx/paintpen/MainActivity$7;->this$0:Lcom/gcx/paintpen/MainActivity;
 
-    new-instance v2, Lcom/gcx/paintpen/MainActivity$7$1;
+    invoke-static {v1}, Lcom/gcx/paintpen/MainActivity;->-$$Nest$fgetclient(Lcom/gcx/paintpen/MainActivity;)Lcom/gcx/paintpen/NetClient;
 
-    iget-object v3, p0, Lcom/gcx/paintpen/MainActivity$7;->val$nc:Lcom/gcx/paintpen/NetClient;
+    move-result-object v1
 
-    iget-object v4, p0, Lcom/gcx/paintpen/MainActivity$7;->val$host:Ljava/lang/String;
+    if-ne v0, v1, :cond_0
 
-    invoke-direct {v2, p0, v0, v3, v4}, Lcom/gcx/paintpen/MainActivity$7$1;-><init>(Lcom/gcx/paintpen/MainActivity$7;ZLcom/gcx/paintpen/NetClient;Ljava/lang/String;)V
+    iget-object v0, p0, Lcom/gcx/paintpen/MainActivity$7;->this$0:Lcom/gcx/paintpen/MainActivity;
 
-    invoke-virtual {v1, v2}, Lcom/gcx/paintpen/MainActivity;->runOnUiThread(Ljava/lang/Runnable;)V
+    invoke-static {v0}, Lcom/gcx/paintpen/MainActivity;->-$$Nest$fgetview(Lcom/gcx/paintpen/MainActivity;)Lcom/gcx/paintpen/CanvasView;
 
-    .line 324
+    move-result-object v1
+
+    move v2, p1
+
+    move v3, p2
+
+    move v4, p3
+
+    move v5, p4
+
+    move/from16 v6, p5
+
+    move/from16 v7, p6
+
+    move/from16 v8, p7
+
+    move/from16 v9, p8
+
+    move-object/from16 v10, p9
+
+    invoke-virtual/range {v1 .. v10}, Lcom/gcx/paintpen/CanvasView;->onFrame(IIIIIIII[B)V
+
+    .line 300
+    :cond_0
+    return-void
+.end method
+
+.method public onStatus(Ljava/lang/String;)V
+    .locals 2
+
+    .line 302
+    iget-object v0, p0, Lcom/gcx/paintpen/MainActivity$7;->val$holder:[Lcom/gcx/paintpen/NetClient;
+
+    const/4 v1, 0x0
+
+    aget-object v0, v0, v1
+
+    iget-object v1, p0, Lcom/gcx/paintpen/MainActivity$7;->this$0:Lcom/gcx/paintpen/MainActivity;
+
+    invoke-static {v1}, Lcom/gcx/paintpen/MainActivity;->-$$Nest$fgetclient(Lcom/gcx/paintpen/MainActivity;)Lcom/gcx/paintpen/NetClient;
+
+    move-result-object v1
+
+    if-ne v0, v1, :cond_0
+
+    iget-object v0, p0, Lcom/gcx/paintpen/MainActivity$7;->this$0:Lcom/gcx/paintpen/MainActivity;
+
+    invoke-static {v0, p1}, Lcom/gcx/paintpen/MainActivity;->-$$Nest$mpublishStatus(Lcom/gcx/paintpen/MainActivity;Ljava/lang/String;)V
+
+    .line 303
+    :cond_0
     return-void
 .end method

@@ -20,7 +20,15 @@
 
 .field public static final MSG_CONFIG:I = 0x20
 
+.field public static final MSG_FRAME_DIFF:I = 0x3
+
+.field public static final MSG_FRAME_FULL:I = 0x1
+
+.field public static final MSG_FRAME_ROI:I = 0x2
+
 .field public static final MSG_PEN:I = 0x10
+
+.field public static final MSG_PEN_BATCH:I = 0x13
 
 .field public static final MSG_TOUCH:I = 0x11
 
@@ -28,6 +36,8 @@
 
 
 # instance fields
+.field private final control:Z
+
 .field private final listener:Lcom/gcx/paintpen/NetClient$Listener;
 
 .field private out:Ljava/io/OutputStream;
@@ -110,49 +120,64 @@
 .end method
 
 .method public constructor <init>(Lcom/gcx/paintpen/NetClient$Listener;)V
+    .locals 1
+
+    .line 45
+    const/4 v0, 0x1
+
+    invoke-direct {p0, p1, v0}, Lcom/gcx/paintpen/NetClient;-><init>(Lcom/gcx/paintpen/NetClient$Listener;Z)V
+
+    return-void
+.end method
+
+.method public constructor <init>(Lcom/gcx/paintpen/NetClient$Listener;Z)V
     .locals 2
 
-    .line 38
+    .line 46
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
 
-    .line 33
+    .line 40
     new-instance v0, Ljava/util/concurrent/ArrayBlockingQueue;
 
-    const/16 v1, 0x100
+    const/16 v1, 0x200
 
     invoke-direct {v0, v1}, Ljava/util/concurrent/ArrayBlockingQueue;-><init>(I)V
 
     iput-object v0, p0, Lcom/gcx/paintpen/NetClient;->queue:Ljava/util/concurrent/ArrayBlockingQueue;
 
-    .line 36
+    .line 43
     const/4 v0, 0x0
 
     iput-boolean v0, p0, Lcom/gcx/paintpen/NetClient;->running:Z
 
-    .line 84
+    .line 97
     new-instance v0, Lcom/gcx/paintpen/NetClient$1;
 
     invoke-direct {v0, p0}, Lcom/gcx/paintpen/NetClient$1;-><init>(Lcom/gcx/paintpen/NetClient;)V
 
     iput-object v0, p0, Lcom/gcx/paintpen/NetClient;->writerLoop:Ljava/lang/Runnable;
 
-    .line 99
+    .line 112
     new-instance v0, Lcom/gcx/paintpen/NetClient$2;
 
     invoke-direct {v0, p0}, Lcom/gcx/paintpen/NetClient$2;-><init>(Lcom/gcx/paintpen/NetClient;)V
 
     iput-object v0, p0, Lcom/gcx/paintpen/NetClient;->readerLoop:Ljava/lang/Runnable;
 
-    .line 38
+    .line 47
     iput-object p1, p0, Lcom/gcx/paintpen/NetClient;->listener:Lcom/gcx/paintpen/NetClient$Listener;
 
+    .line 48
+    iput-boolean p2, p0, Lcom/gcx/paintpen/NetClient;->control:Z
+
+    .line 49
     return-void
 .end method
 
 .method public static describe(Ljava/lang/Throwable;)Ljava/lang/String;
     .locals 10
 
-    .line 43
+    .line 54
     invoke-virtual {p0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
 
     move-result-object v0
@@ -187,12 +212,12 @@
 
     move-result-object v0
 
-    .line 44
+    .line 55
     invoke-virtual {p0}, Ljava/lang/Throwable;->getStackTrace()[Ljava/lang/StackTraceElement;
 
     move-result-object v1
 
-    .line 45
+    .line 56
     const/4 v3, 0x0
 
     :goto_0
@@ -204,7 +229,7 @@
 
     if-ge v3, v4, :cond_1
 
-    .line 46
+    .line 57
     if-nez v3, :cond_0
 
     const-string v4, " @ "
@@ -217,7 +242,7 @@
     :goto_1
     aget-object v5, v1, v3
 
-    .line 47
+    .line 58
     invoke-virtual {v5}, Ljava/lang/StackTraceElement;->getClassName()Ljava/lang/String;
 
     move-result-object v5
@@ -230,7 +255,7 @@
 
     aget-object v7, v1, v3
 
-    .line 48
+    .line 59
     invoke-virtual {v7}, Ljava/lang/StackTraceElement;->getFileName()Ljava/lang/String;
 
     move-result-object v7
@@ -297,21 +322,21 @@
 
     move-result-object v0
 
-    .line 45
+    .line 56
     add-int/lit8 v3, v3, 0x1
 
     goto :goto_0
 
-    .line 50
+    .line 61
     :cond_1
     invoke-virtual {p0}, Ljava/lang/Throwable;->getCause()Ljava/lang/Throwable;
 
     move-result-object v1
 
-    .line 51
+    .line 62
     if-eqz v1, :cond_2
 
-    .line 52
+    .line 63
     invoke-virtual {v1}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
 
     move-result-object v3
@@ -354,20 +379,28 @@
 
     move-result-object v0
 
-    .line 54
+    .line 65
     :cond_2
     const-string v1, "PaintPen"
 
     invoke-static {v1, v0, p0}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
 
-    .line 55
+    .line 66
     return-object v0
 .end method
 
 .method private queueMsg(I[B)V
     .locals 2
 
-    .line 154
+    .line 168
+    iget-boolean v0, p0, Lcom/gcx/paintpen/NetClient;->control:Z
+
+    if-nez v0, :cond_0
+
+    return-void
+
+    .line 169
+    :cond_0
     array-length v0, p2
 
     add-int/lit8 v0, v0, 0xc
@@ -382,7 +415,7 @@
 
     move-result-object v0
 
-    .line 155
+    .line 170
     const/4 v1, 0x4
 
     new-array v1, v1, [B
@@ -391,7 +424,7 @@
 
     invoke-virtual {v0, v1}, Ljava/nio/ByteBuffer;->put([B)Ljava/nio/ByteBuffer;
 
-    .line 156
+    .line 171
     int-to-byte p1, p1
 
     invoke-virtual {v0, p1}, Ljava/nio/ByteBuffer;->put(B)Ljava/nio/ByteBuffer;
@@ -402,15 +435,15 @@
 
     invoke-virtual {v0, p1}, Ljava/nio/ByteBuffer;->putShort(S)Ljava/nio/ByteBuffer;
 
-    .line 157
+    .line 172
     array-length p1, p2
 
     invoke-virtual {v0, p1}, Ljava/nio/ByteBuffer;->putInt(I)Ljava/nio/ByteBuffer;
 
-    .line 158
+    .line 173
     invoke-virtual {v0, p2}, Ljava/nio/ByteBuffer;->put([B)Ljava/nio/ByteBuffer;
 
-    .line 159
+    .line 174
     iget-object p1, p0, Lcom/gcx/paintpen/NetClient;->queue:Ljava/util/concurrent/ArrayBlockingQueue;
 
     invoke-virtual {v0}, Ljava/nio/ByteBuffer;->array()[B
@@ -419,8 +452,10 @@
 
     invoke-virtual {p1, p2}, Ljava/util/concurrent/ArrayBlockingQueue;->offer(Ljava/lang/Object;)Z
 
-    .line 160
+    .line 175
     return-void
+
+    nop
 
     :array_0
     .array-data 1
@@ -439,33 +474,33 @@
         }
     .end annotation
 
-    .line 143
+    .line 157
     new-array v0, p1, [B
 
-    .line 144
+    .line 158
     const/4 v1, 0x0
 
-    .line 145
+    .line 159
     :goto_0
     if-ge v1, p1, :cond_1
 
-    .line 146
+    .line 160
     sub-int v2, p1, v1
 
     invoke-virtual {p0, v0, v1, v2}, Ljava/io/DataInputStream;->read([BII)I
 
     move-result v2
 
-    .line 147
+    .line 161
     if-ltz v2, :cond_0
 
-    .line 148
+    .line 162
     add-int/2addr v1, v2
 
-    .line 149
+    .line 163
     goto :goto_0
 
-    .line 147
+    .line 161
     :cond_0
     new-instance p0, Ljava/io/EOFException;
 
@@ -473,7 +508,7 @@
 
     throw p0
 
-    .line 150
+    .line 164
     :cond_1
     return-object v0
 .end method
@@ -481,48 +516,53 @@
 
 # virtual methods
 .method public connect(Ljava/lang/String;I)Z
-    .locals 5
+    .locals 6
 
-    .line 59
+    .line 70
+    iget-boolean v0, p0, Lcom/gcx/paintpen/NetClient;->control:Z
+
+    const-string v1, ":"
+
+    if-eqz v0, :cond_0
+
     iget-object v0, p0, Lcom/gcx/paintpen/NetClient;->listener:Lcom/gcx/paintpen/NetClient$Listener;
 
-    new-instance v1, Ljava/lang/StringBuilder;
+    new-instance v2, Ljava/lang/StringBuilder;
 
-    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
 
-    const-string v2, "\u8fde\u63a5\u4e2d "
+    const-string v3, "\u8fde\u63a5\u4e2d "
 
-    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
-    move-result-object v1
+    move-result-object v2
 
-    invoke-virtual {v1, p1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v2, p1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
-    move-result-object v1
+    move-result-object v2
 
-    const-string v2, ":"
+    invoke-virtual {v2, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
-    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v2
 
-    move-result-object v1
+    invoke-virtual {v2, p2}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
 
-    invoke-virtual {v1, p2}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
-
-    move-result-object v1
+    move-result-object v2
 
     const-string v3, " ..."
 
-    invoke-virtual {v1, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
-    move-result-object v1
+    move-result-object v2
 
-    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
 
-    move-result-object v1
+    move-result-object v2
 
-    invoke-interface {v0, v1}, Lcom/gcx/paintpen/NetClient$Listener;->onStatus(Ljava/lang/String;)V
+    invoke-interface {v0, v2}, Lcom/gcx/paintpen/NetClient$Listener;->onStatus(Ljava/lang/String;)V
 
-    .line 61
+    .line 72
+    :cond_0
     :try_start_0
     new-instance v0, Ljava/net/Socket;
 
@@ -530,25 +570,33 @@
 
     iput-object v0, p0, Lcom/gcx/paintpen/NetClient;->socket:Ljava/net/Socket;
 
-    .line 62
+    .line 73
     iget-object v0, p0, Lcom/gcx/paintpen/NetClient;->socket:Ljava/net/Socket;
 
-    new-instance v1, Ljava/net/InetSocketAddress;
+    new-instance v2, Ljava/net/InetSocketAddress;
 
-    invoke-direct {v1, p1, p2}, Ljava/net/InetSocketAddress;-><init>(Ljava/lang/String;I)V
+    invoke-direct {v2, p1, p2}, Ljava/net/InetSocketAddress;-><init>(Ljava/lang/String;I)V
 
     const/16 v3, 0xfa0
 
-    invoke-virtual {v0, v1, v3}, Ljava/net/Socket;->connect(Ljava/net/SocketAddress;I)V
+    invoke-virtual {v0, v2, v3}, Ljava/net/Socket;->connect(Ljava/net/SocketAddress;I)V
 
-    .line 63
+    .line 74
     iget-object v0, p0, Lcom/gcx/paintpen/NetClient;->socket:Ljava/net/Socket;
 
-    const/4 v1, 0x1
+    const/4 v2, 0x1
 
-    invoke-virtual {v0, v1}, Ljava/net/Socket;->setTcpNoDelay(Z)V
+    invoke-virtual {v0, v2}, Ljava/net/Socket;->setTcpNoDelay(Z)V
 
-    .line 64
+    .line 75
+    iput-boolean v2, p0, Lcom/gcx/paintpen/NetClient;->running:Z
+
+    .line 76
+    iget-boolean v0, p0, Lcom/gcx/paintpen/NetClient;->control:Z
+
+    if-eqz v0, :cond_1
+
+    .line 77
     iget-object v0, p0, Lcom/gcx/paintpen/NetClient;->socket:Ljava/net/Socket;
 
     invoke-virtual {v0}, Ljava/net/Socket;->getOutputStream()Ljava/io/OutputStream;
@@ -557,10 +605,7 @@
 
     iput-object v0, p0, Lcom/gcx/paintpen/NetClient;->out:Ljava/io/OutputStream;
 
-    .line 65
-    iput-boolean v1, p0, Lcom/gcx/paintpen/NetClient;->running:Z
-
-    .line 66
+    .line 78
     new-instance v0, Ljava/lang/Thread;
 
     iget-object v3, p0, Lcom/gcx/paintpen/NetClient;->writerLoop:Ljava/lang/Runnable;
@@ -571,18 +616,39 @@
 
     invoke-virtual {v0}, Ljava/lang/Thread;->start()V
 
-    .line 67
+    .line 80
+    :cond_1
     new-instance v0, Ljava/lang/Thread;
 
     iget-object v3, p0, Lcom/gcx/paintpen/NetClient;->readerLoop:Ljava/lang/Runnable;
 
-    const-string v4, "pp-reader"
+    new-instance v4, Ljava/lang/StringBuilder;
+
+    invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v5, "pp-reader-"
+
+    invoke-virtual {v4, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v4
+
+    invoke-virtual {v4, p2}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    move-result-object v4
+
+    invoke-virtual {v4}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v4
 
     invoke-direct {v0, v3, v4}, Ljava/lang/Thread;-><init>(Ljava/lang/Runnable;Ljava/lang/String;)V
 
     invoke-virtual {v0}, Ljava/lang/Thread;->start()V
 
-    .line 68
+    .line 81
+    iget-boolean v0, p0, Lcom/gcx/paintpen/NetClient;->control:Z
+
+    if-eqz v0, :cond_2
+
     iget-object v0, p0, Lcom/gcx/paintpen/NetClient;->listener:Lcom/gcx/paintpen/NetClient$Listener;
 
     new-instance v3, Ljava/lang/StringBuilder;
@@ -599,7 +665,7 @@
 
     move-result-object p1
 
-    invoke-virtual {p1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {p1, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
     move-result-object p1
 
@@ -615,14 +681,19 @@
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
-    .line 69
-    return v1
+    .line 82
+    :cond_2
+    return v2
 
-    .line 70
+    .line 83
     :catchall_0
     move-exception p1
 
-    .line 71
+    .line 84
+    iget-boolean p2, p0, Lcom/gcx/paintpen/NetClient;->control:Z
+
+    if-eqz p2, :cond_3
+
     iget-object p2, p0, Lcom/gcx/paintpen/NetClient;->listener:Lcom/gcx/paintpen/NetClient$Listener;
 
     invoke-static {p1}, Lcom/gcx/paintpen/NetClient;->describe(Ljava/lang/Throwable;)Ljava/lang/String;
@@ -649,24 +720,25 @@
 
     invoke-interface {p2, p1}, Lcom/gcx/paintpen/NetClient$Listener;->onStatus(Ljava/lang/String;)V
 
-    .line 72
+    .line 85
+    :cond_3
     const/4 p1, 0x0
 
     iput-boolean p1, p0, Lcom/gcx/paintpen/NetClient;->running:Z
 
-    .line 73
+    .line 86
     return p1
 .end method
 
 .method public disconnect()V
     .locals 1
 
-    .line 78
+    .line 91
     const/4 v0, 0x0
 
     iput-boolean v0, p0, Lcom/gcx/paintpen/NetClient;->running:Z
 
-    .line 79
+    .line 92
     :try_start_0
     iget-object v0, p0, Lcom/gcx/paintpen/NetClient;->socket:Ljava/net/Socket;
 
@@ -683,7 +755,7 @@
     :catch_0
     move-exception v0
 
-    .line 80
+    .line 93
     :cond_0
     :goto_0
     return-void
@@ -692,7 +764,7 @@
 .method public isConnected()Z
     .locals 1
 
-    .line 82
+    .line 95
     iget-boolean v0, p0, Lcom/gcx/paintpen/NetClient;->running:Z
 
     if-eqz v0, :cond_0
@@ -721,9 +793,9 @@
 .end method
 
 .method public sendConfig(Lcom/gcx/paintpen/Config;)V
-    .locals 2
+    .locals 4
 
-    .line 178
+    .line 207
     const/16 v0, 0x8
 
     invoke-static {v0}, Ljava/nio/ByteBuffer;->allocate(I)Ljava/nio/ByteBuffer;
@@ -736,47 +808,81 @@
 
     move-result-object v0
 
-    .line 179
+    .line 208
     iget-boolean v1, p1, Lcom/gcx/paintpen/Config;->roiMode:Z
 
     int-to-byte v1, v1
 
     invoke-virtual {v0, v1}, Ljava/nio/ByteBuffer;->put(B)Ljava/nio/ByteBuffer;
 
-    .line 180
+    .line 209
     iget v1, p1, Lcom/gcx/paintpen/Config;->quality:I
 
     int-to-byte v1, v1
 
     invoke-virtual {v0, v1}, Ljava/nio/ByteBuffer;->put(B)Ljava/nio/ByteBuffer;
 
-    .line 181
+    .line 210
     iget v1, p1, Lcom/gcx/paintpen/Config;->fps:I
 
     int-to-byte v1, v1
 
     invoke-virtual {v0, v1}, Ljava/nio/ByteBuffer;->put(B)Ljava/nio/ByteBuffer;
 
-    .line 182
+    .line 211
     iget-boolean v1, p1, Lcom/gcx/paintpen/Config;->stylusMode:Z
 
     int-to-byte v1, v1
 
     invoke-virtual {v0, v1}, Ljava/nio/ByteBuffer;->put(B)Ljava/nio/ByteBuffer;
 
-    .line 183
-    iget p1, p1, Lcom/gcx/paintpen/Config;->scale:I
+    .line 212
+    iget v1, p1, Lcom/gcx/paintpen/Config;->scale:I
 
-    int-to-short p1, p1
+    int-to-short v1, v1
 
-    invoke-virtual {v0, p1}, Ljava/nio/ByteBuffer;->putShort(S)Ljava/nio/ByteBuffer;
+    invoke-virtual {v0, v1}, Ljava/nio/ByteBuffer;->putShort(S)Ljava/nio/ByteBuffer;
 
-    .line 184
-    const/4 p1, 0x0
+    .line 213
+    iget-boolean v1, p1, Lcom/gcx/paintpen/Config;->batchPen:Z
 
-    invoke-virtual {v0, p1}, Ljava/nio/ByteBuffer;->putShort(S)Ljava/nio/ByteBuffer;
+    iget-boolean v2, p1, Lcom/gcx/paintpen/Config;->diffMode:Z
 
-    .line 185
+    const/4 v3, 0x2
+
+    if-eqz v2, :cond_0
+
+    const/4 v2, 0x2
+
+    goto :goto_0
+
+    :cond_0
+    const/4 v2, 0x0
+
+    :goto_0
+    or-int/2addr v1, v2
+
+    iget v2, p1, Lcom/gcx/paintpen/Config;->mouseMode:I
+
+    and-int/lit8 v2, v2, 0x3
+
+    shl-int/2addr v2, v3
+
+    or-int/2addr v1, v2
+
+    .line 215
+    int-to-byte v1, v1
+
+    invoke-virtual {v0, v1}, Ljava/nio/ByteBuffer;->put(B)Ljava/nio/ByteBuffer;
+
+    .line 216
+    iget p1, p1, Lcom/gcx/paintpen/Config;->streams:I
+
+    int-to-byte p1, p1
+
+    invoke-virtual {v0, p1}, Ljava/nio/ByteBuffer;->put(B)Ljava/nio/ByteBuffer;
+
+    .line 217
     const/16 p1, 0x20
 
     invoke-virtual {v0}, Ljava/nio/ByteBuffer;->array()[B
@@ -785,14 +891,14 @@
 
     invoke-direct {p0, p1, v0}, Lcom/gcx/paintpen/NetClient;->queueMsg(I[B)V
 
-    .line 186
+    .line 218
     return-void
 .end method
 
 .method public sendEvent(IIIII)V
     .locals 2
 
-    .line 164
+    .line 179
     const/16 v0, 0xa
 
     invoke-static {v0}, Ljava/nio/ByteBuffer;->allocate(I)Ljava/nio/ByteBuffer;
@@ -805,7 +911,7 @@
 
     move-result-object v0
 
-    .line 165
+    .line 180
     int-to-short p2, p2
 
     invoke-virtual {v0, p2}, Ljava/nio/ByteBuffer;->putShort(S)Ljava/nio/ByteBuffer;
@@ -814,7 +920,7 @@
 
     invoke-virtual {v0, p2}, Ljava/nio/ByteBuffer;->putShort(S)Ljava/nio/ByteBuffer;
 
-    .line 166
+    .line 181
     int-to-byte p2, p4
 
     invoke-virtual {v0, p2}, Ljava/nio/ByteBuffer;->put(B)Ljava/nio/ByteBuffer;
@@ -823,28 +929,154 @@
 
     invoke-virtual {v0, p2}, Ljava/nio/ByteBuffer;->put(B)Ljava/nio/ByteBuffer;
 
-    .line 167
+    .line 182
     const/4 p2, 0x0
 
     invoke-virtual {v0, p2}, Ljava/nio/ByteBuffer;->putShort(S)Ljava/nio/ByteBuffer;
 
     invoke-virtual {v0, p2}, Ljava/nio/ByteBuffer;->putShort(S)Ljava/nio/ByteBuffer;
 
-    .line 168
+    .line 183
     invoke-virtual {v0}, Ljava/nio/ByteBuffer;->array()[B
 
     move-result-object p2
 
     invoke-direct {p0, p1, p2}, Lcom/gcx/paintpen/NetClient;->queueMsg(I[B)V
 
-    .line 169
+    .line 184
+    return-void
+.end method
+
+.method public sendPenBatch(Ljava/util/ArrayList;)V
+    .locals 6
+    .annotation system Ldalvik/annotation/Signature;
+        value = {
+            "(",
+            "Ljava/util/ArrayList<",
+            "[I>;)V"
+        }
+    .end annotation
+
+    .line 188
+    if-eqz p1, :cond_1
+
+    invoke-virtual {p1}, Ljava/util/ArrayList;->isEmpty()Z
+
+    move-result v0
+
+    if-nez v0, :cond_1
+
+    .line 189
+    invoke-virtual {p1}, Ljava/util/ArrayList;->size()I
+
+    move-result v0
+
+    mul-int/lit8 v0, v0, 0xa
+
+    const/4 v1, 0x2
+
+    add-int/2addr v0, v1
+
+    invoke-static {v0}, Ljava/nio/ByteBuffer;->allocate(I)Ljava/nio/ByteBuffer;
+
+    move-result-object v0
+
+    sget-object v2, Ljava/nio/ByteOrder;->BIG_ENDIAN:Ljava/nio/ByteOrder;
+
+    invoke-virtual {v0, v2}, Ljava/nio/ByteBuffer;->order(Ljava/nio/ByteOrder;)Ljava/nio/ByteBuffer;
+
+    move-result-object v0
+
+    .line 190
+    invoke-virtual {p1}, Ljava/util/ArrayList;->size()I
+
+    move-result v2
+
+    int-to-short v2, v2
+
+    invoke-virtual {v0, v2}, Ljava/nio/ByteBuffer;->putShort(S)Ljava/nio/ByteBuffer;
+
+    .line 191
+    const/4 v2, 0x0
+
+    const/4 v3, 0x0
+
+    :goto_0
+    invoke-virtual {p1}, Ljava/util/ArrayList;->size()I
+
+    move-result v4
+
+    if-ge v3, v4, :cond_0
+
+    .line 192
+    invoke-virtual {p1, v3}, Ljava/util/ArrayList;->get(I)Ljava/lang/Object;
+
+    move-result-object v4
+
+    check-cast v4, [I
+
+    .line 193
+    aget v5, v4, v2
+
+    int-to-short v5, v5
+
+    invoke-virtual {v0, v5}, Ljava/nio/ByteBuffer;->putShort(S)Ljava/nio/ByteBuffer;
+
+    const/4 v5, 0x1
+
+    aget v5, v4, v5
+
+    int-to-short v5, v5
+
+    invoke-virtual {v0, v5}, Ljava/nio/ByteBuffer;->putShort(S)Ljava/nio/ByteBuffer;
+
+    .line 194
+    aget v5, v4, v1
+
+    int-to-byte v5, v5
+
+    invoke-virtual {v0, v5}, Ljava/nio/ByteBuffer;->put(B)Ljava/nio/ByteBuffer;
+
+    const/4 v5, 0x3
+
+    aget v4, v4, v5
+
+    int-to-byte v4, v4
+
+    invoke-virtual {v0, v4}, Ljava/nio/ByteBuffer;->put(B)Ljava/nio/ByteBuffer;
+
+    .line 195
+    invoke-virtual {v0, v2}, Ljava/nio/ByteBuffer;->putShort(S)Ljava/nio/ByteBuffer;
+
+    invoke-virtual {v0, v2}, Ljava/nio/ByteBuffer;->putShort(S)Ljava/nio/ByteBuffer;
+
+    .line 191
+    add-int/lit8 v3, v3, 0x1
+
+    goto :goto_0
+
+    .line 197
+    :cond_0
+    const/16 p1, 0x13
+
+    invoke-virtual {v0}, Ljava/nio/ByteBuffer;->array()[B
+
+    move-result-object v0
+
+    invoke-direct {p0, p1, v0}, Lcom/gcx/paintpen/NetClient;->queueMsg(I[B)V
+
+    .line 198
+    return-void
+
+    .line 188
+    :cond_1
     return-void
 .end method
 
 .method public sendViewport(IIII)V
     .locals 2
 
-    .line 172
+    .line 201
     const/16 v0, 0x10
 
     invoke-static {v0}, Ljava/nio/ByteBuffer;->allocate(I)Ljava/nio/ByteBuffer;
@@ -857,7 +1089,7 @@
 
     move-result-object v0
 
-    .line 173
+    .line 202
     invoke-virtual {v0, p1}, Ljava/nio/ByteBuffer;->putInt(I)Ljava/nio/ByteBuffer;
 
     invoke-virtual {v0, p2}, Ljava/nio/ByteBuffer;->putInt(I)Ljava/nio/ByteBuffer;
@@ -866,7 +1098,7 @@
 
     invoke-virtual {v0, p4}, Ljava/nio/ByteBuffer;->putInt(I)Ljava/nio/ByteBuffer;
 
-    .line 174
+    .line 203
     const/16 p1, 0x12
 
     invoke-virtual {v0}, Ljava/nio/ByteBuffer;->array()[B
@@ -875,6 +1107,6 @@
 
     invoke-direct {p0, p1, p2}, Lcom/gcx/paintpen/NetClient;->queueMsg(I[B)V
 
-    .line 175
+    .line 204
     return-void
 .end method

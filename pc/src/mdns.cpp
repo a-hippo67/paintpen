@@ -6,6 +6,7 @@
 #include <vector>
 #include <string>
 #include <cstring>
+#include <cstdio>
 
 namespace pp {
 
@@ -14,6 +15,7 @@ static SOCKET g_bcast = INVALID_SOCKET;
 static HANDLE g_thread = NULL;
 static volatile bool g_run = false;
 static int g_port = 8765;
+static volatile int g_streams = 1;
 
 static void Put16(std::vector<BYTE>& v, uint16_t x) {
     v.push_back((BYTE)(x >> 8)); v.push_back((BYTE)x);
@@ -76,9 +78,15 @@ static std::vector<BYTE> BuildResponse(const std::vector<BYTE>& query, size_t qE
     }
     {   // TXT
         std::vector<BYTE> rd;
-        const char* s1 = "ver=1"; const char* s2 = "roi=1";
-        rd.push_back((BYTE)strlen(s1)); rd.insert(rd.end(), s1, s1 + strlen(s1));
-        rd.push_back((BYTE)strlen(s2)); rd.insert(rd.end(), s2, s2 + strlen(s2));
+        char s1[32], s2[32], s3[32];
+        snprintf(s1, sizeof(s1), "ver=2");
+        snprintf(s2, sizeof(s2), "roi=1");
+        snprintf(s3, sizeof(s3), "streams=%d", g_streams > 0 ? g_streams : 1);
+        const char* txt[3] = { s1, s2, s3 };
+        for (int i = 0; i < 3; ++i) {
+            rd.push_back((BYTE)strlen(txt[i]));
+            rd.insert(rd.end(), txt[i], txt[i] + strlen(txt[i]));
+        }
         AddAnswer(out, inst, 16, 1, 120, rd);
     }
     {   // A
@@ -186,6 +194,10 @@ void StartDiscovery(int tcpPort) {
     g_run = true;
     g_thread = ::CreateThread(NULL, 0, DiscoveryThread, NULL, 0, NULL);
 }
+void SetDiscoveryStreams(int n) {
+    g_streams = n > 0 ? n : 1;
+}
+
 void StopDiscovery() {
     g_run = false;
     if (g_thread) { ::WaitForSingleObject(g_thread, 2000); ::CloseHandle(g_thread); g_thread = NULL; }

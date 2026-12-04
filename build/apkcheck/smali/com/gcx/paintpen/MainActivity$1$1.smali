@@ -47,7 +47,7 @@
         }
     .end annotation
 
-    .line 71
+    .line 75
     iput-object p2, p0, Lcom/gcx/paintpen/MainActivity$1$1;->val$host:Ljava/lang/String;
 
     iput p3, p0, Lcom/gcx/paintpen/MainActivity$1$1;->val$p:I
@@ -64,7 +64,7 @@
 .method public run()V
     .locals 3
 
-    .line 72
+    .line 76
     iget-object v0, p0, Lcom/gcx/paintpen/MainActivity$1$1;->this$1:Lcom/gcx/paintpen/MainActivity$1;
 
     iget-object v0, v0, Lcom/gcx/paintpen/MainActivity$1;->this$0:Lcom/gcx/paintpen/MainActivity;

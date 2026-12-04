@@ -10,6 +10,8 @@ import android.graphics.RectF;
 import android.view.MotionEvent;
 import android.view.View;
 
+import java.util.ArrayList;
+
 /** Displays PC screen frames; maps stylus/touch to PC coordinates. */
 public class CanvasView extends View implements NetClient.Listener {
     private Bitmap bitmap;
@@ -22,9 +24,18 @@ public class CanvasView extends View implements NetClient.Listener {
 
     private NetClient net;
     private Config cfg;
+    private long lastSeq = -1;                 // global seq across all streams
 
     private boolean penDown = false;
     private int penId = -1;
+    // Anti-jitter: a pen press shorter than PEN_JITTER_MS is treated as a tap of
+    // the stylus resting on the screen and is never sent to the PC, so the
+    // Windows cursor cannot blink on every accidental touch.
+    private static final long PEN_JITTER_MS = 45;
+    private boolean penPending = false;
+    private long penDownAt = 0;
+    private int penDownX = 0, penDownY = 0;
+    private final ArrayList<int[]> penTrail = new ArrayList<int[]>();
     private boolean touchDragging = false;
     private float lastX = 0f, lastY = 0f;
     private boolean pinching = false;
@@ -39,6 +50,10 @@ public class CanvasView extends View implements NetClient.Listener {
     public void detach() {
         net = null; cfg = null;
         bitmap = null;
+        penTrail.clear();
+        penPending = false;
+        removeCallbacks(penFlush);
+        lastSeq = -1;
         resetTransform();
     }
 
@@ -51,14 +66,38 @@ public class CanvasView extends View implements NetClient.Listener {
     public void onStatus(String msg) { /* shown by activity */ }
 
     public void onFrame(int type, int rx, int ry, int rw, int rh,
-                        int imgW, int imgH, byte[] jpeg) {
-        Bitmap b = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length);
-        if (b == null) return;
-        bitmap = b;
-        if (type == 0x01) {
+                        int imgW, int imgH, int seq, byte[] jpeg) {
+        Bitmap patch = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length);
+        if (patch == null) return;
+
+        if (type == NetClient.MSG_FRAME_DIFF) {
+            // DIFF coordinates are IMAGE pixels; never touch srcRect.
+            if (bitmap == null || bitmap.getWidth() != imgW || bitmap.getHeight() != imgH) return;
+            if (seq <= lastSeq) return;
+            lastSeq = seq;
+            Canvas cv = new Canvas(bitmap);
+            cv.drawBitmap(patch, rx, ry, null);
+            postInvalidate();
+            return;
+        }
+
+        if (seq < lastSeq) return;             // stale frame from another stream
+        lastSeq = seq;
+        if (bitmap != null && (bitmap.getWidth() != patch.getWidth()
+                || bitmap.getHeight() != patch.getHeight())) {
+            bitmap.recycle();
+            bitmap = null;
+        }
+        if (bitmap == null) {
+            bitmap = patch.copy(Bitmap.Config.ARGB_8888, true);  // mutable for DIFF patches
+        } else {
+            Canvas cv = new Canvas(bitmap);
+            cv.drawBitmap(patch, 0, 0, null);
+        }
+        if (type == NetClient.MSG_FRAME_FULL) {
             screenW = rw; screenH = rh;
             srcX = 0; srcY = 0; srcW = rw; srcH = rh;
-        } else {
+        } else {                                // FRAME_ROI: screen coords
             srcX = rx; srcY = ry; srcW = rw; srcH = rh;
             if (screenW <= 0) { screenW = rx + rw; screenH = ry + rh; }
         }
@@ -152,6 +191,34 @@ public class CanvasView extends View implements NetClient.Listener {
         net.sendEvent(type, x, y, action, type == NetClient.MSG_PEN ? 2 : 1);
     }
 
+    /** Pen events are buffered until pen-up (batchPen option). */
+    private void trailEvent(MotionEvent ev, int idx, int action) {
+        if (net == null || !net.isConnected()) return;
+        int x = clampInt(mapX(ev.getX(idx)), 0, 65535);
+        int y = clampInt(mapY(ev.getY(idx)), 0, 65535);
+        penTrail.add(new int[] { x, y, action, 2 });
+    }
+
+    /** Send a pen event using already-mapped PC coordinates. */
+    private void sendPenAt(int x, int y, int action) {
+        if (net == null || !net.isConnected()) return;
+        net.sendEvent(NetClient.MSG_PEN, x, y, action, 2);
+    }
+
+    private final Runnable penFlush = new Runnable() {
+        public void run() {
+            if (!penPending) return;
+            penPending = false;
+            sendPenAt(penDownX, penDownY, NetClient.ACTION_DOWN);
+        }
+    };
+
+    private void flushPenTrail() {
+        if (penTrail.isEmpty()) return;
+        if (net != null && net.isConnected()) net.sendPenBatch(penTrail);
+        penTrail.clear();
+    }
+
     private void requestViewport() {
         if (cfg == null || !cfg.roiMode || net == null || !net.isConnected()) return;
         long now = System.currentTimeMillis();
@@ -179,21 +246,63 @@ public class CanvasView extends View implements NetClient.Listener {
                 int pi = ev.findPointerIndex(penId);
                 if (pi < 0) {
                     if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
+                        if (cfg.batchPen) flushPenTrail();
+                        else if (penPending) {
+                            penPending = false;
+                            removeCallbacks(penFlush);
+                            if (System.currentTimeMillis() - penDownAt >= PEN_JITTER_MS) {
+                                sendPenAt(penDownX, penDownY, NetClient.ACTION_DOWN);
+                                sendPenAt(penDownX, penDownY, NetClient.ACTION_UP);
+                            }
+                        }
                         penDown = false; penId = -1;
                     }
                     return true;                    // palm rejection while pen is down
                 }
                 if (action == MotionEvent.ACTION_MOVE) {
-                    sendEvent(ev, pi, NetClient.MSG_PEN, NetClient.ACTION_MOVE);
+                    if (cfg.batchPen) {
+                        trailEvent(ev, pi, NetClient.ACTION_MOVE);
+                    } else {
+                        if (penPending) {              // real movement -> press now
+                            penPending = false;
+                            removeCallbacks(penFlush);
+                            sendPenAt(clampInt(mapX(ev.getX(pi)), 0, 65535),
+                                      clampInt(mapY(ev.getY(pi)), 0, 65535),
+                                      NetClient.ACTION_DOWN);
+                        }
+                        sendEvent(ev, pi, NetClient.MSG_PEN, NetClient.ACTION_MOVE);
+                    }
                 } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
-                    sendEvent(ev, pi, NetClient.MSG_PEN, NetClient.ACTION_UP);
+                    if (cfg.batchPen) {
+                        trailEvent(ev, pi, NetClient.ACTION_UP);
+                        flushPenTrail();
+                    } else if (penPending) {
+                        penPending = false;
+                        removeCallbacks(penFlush);
+                        if (System.currentTimeMillis() - penDownAt >= PEN_JITTER_MS) {
+                            sendPenAt(penDownX, penDownY, NetClient.ACTION_DOWN);
+                            sendEvent(ev, pi, NetClient.MSG_PEN, NetClient.ACTION_UP);
+                        }
+                        // shorter than the jitter window: drop it entirely
+                    } else {
+                        sendEvent(ev, pi, NetClient.MSG_PEN, NetClient.ACTION_UP);
+                    }
                     penDown = false; penId = -1;
                 }
                 return true;
             }
             if (action == MotionEvent.ACTION_DOWN && isPen) {
                 penId = id; penDown = true;
-                sendEvent(ev, idx, NetClient.MSG_PEN, NetClient.ACTION_DOWN);
+                if (cfg.batchPen) {
+                    penTrail.clear();
+                    trailEvent(ev, idx, NetClient.ACTION_DOWN);
+                } else {
+                    penPending = true;
+                    penDownAt = System.currentTimeMillis();
+                    penDownX = clampInt(mapX(ev.getX(idx)), 0, 65535);
+                    penDownY = clampInt(mapY(ev.getY(idx)), 0, 65535);
+                    postDelayed(penFlush, PEN_JITTER_MS + 10);
+                }
                 return true;
             }
             // fingers still pan/zoom the image; they never touch the PC mouse
@@ -277,6 +386,7 @@ public class CanvasView extends View implements NetClient.Listener {
         }
         if (action == MotionEvent.ACTION_CANCEL) {
             touchDragging = false; pinching = false;
+            if (penDown && cfg != null && cfg.batchPen) { flushPenTrail(); penDown = false; penId = -1; }
         }
         return true;
     }

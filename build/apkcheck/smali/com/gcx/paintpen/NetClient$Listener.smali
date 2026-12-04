@@ -15,7 +15,7 @@
 
 
 # virtual methods
-.method public abstract onFrame(IIIIIII[B)V
+.method public abstract onFrame(IIIIIIII[B)V
 .end method
 
 .method public abstract onStatus(Ljava/lang/String;)V

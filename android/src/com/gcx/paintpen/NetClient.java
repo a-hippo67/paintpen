@@ -8,21 +8,27 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
-/** TCP client: reads frames from PC, queues outgoing control/event messages. */
+/** TCP client. control=true -> main control connection (can send messages);
+ *  control=false -> screen stream connection (receive frames only). */
 public class NetClient {
     public interface Listener {
         void onFrame(int type, int rx, int ry, int rw, int rh,
-                     int imgW, int imgH, byte[] jpeg);
+                     int imgW, int imgH, int seq, byte[] jpeg);
         void onStatus(String msg);
     }
 
+    public static final int MSG_FRAME_FULL = 0x01;
+    public static final int MSG_FRAME_ROI  = 0x02;
+    public static final int MSG_FRAME_DIFF = 0x03;
     public static final int MSG_PEN = 0x10;
     public static final int MSG_TOUCH = 0x11;
     public static final int MSG_VIEWPORT = 0x12;
+    public static final int MSG_PEN_BATCH = 0x13;
     public static final int MSG_CONFIG = 0x20;
 
     public static final int ACTION_DOWN = 0;
@@ -30,15 +36,20 @@ public class NetClient {
     public static final int ACTION_UP = 2;
 
     private final Listener listener;
-    private final ArrayBlockingQueue<byte[]> queue = new ArrayBlockingQueue<byte[]>(256);
+    private final boolean control;
+    private final ArrayBlockingQueue<byte[]> queue = new ArrayBlockingQueue<byte[]>(512);
     private Socket socket;
     private OutputStream out;
     private volatile boolean running = false;
 
-    public NetClient(Listener listener) { this.listener = listener; }
+    public NetClient(Listener listener) { this(listener, true); }
+    public NetClient(Listener listener, boolean control) {
+        this.listener = listener;
+        this.control = control;
+    }
 
-    /** Verbose error text: class + message + first stack frame + cause. Also dumps the full
-     *  stack trace to logcat (tag PaintPen) — visible with `adb logcat -s PaintPen`. */
+    /** Verbose error text: class + message + first stack frames + cause. Also dumps the
+     *  full stack trace to logcat (tag PaintPen) — `adb logcat -s PaintPen`. */
     public static String describe(Throwable e) {
         String detail = e.getClass().getName() + ": " + e.getMessage();
         StackTraceElement[] st = e.getStackTrace();
@@ -56,19 +67,21 @@ public class NetClient {
     }
 
     public boolean connect(String host, int port) {
-        listener.onStatus("连接中 " + host + ":" + port + " ...");
+        if (control) listener.onStatus("连接中 " + host + ":" + port + " ...");
         try {
             socket = new Socket();
             socket.connect(new InetSocketAddress(host, port), 4000);
             socket.setTcpNoDelay(true);
-            out = socket.getOutputStream();
             running = true;
-            new Thread(writerLoop, "pp-writer").start();
-            new Thread(readerLoop, "pp-reader").start();
-            listener.onStatus("已连接 " + host + ":" + port);
+            if (control) {
+                out = socket.getOutputStream();
+                new Thread(writerLoop, "pp-writer").start();
+            }
+            new Thread(readerLoop, "pp-reader-" + port).start();
+            if (control) listener.onStatus("已连接 " + host + ":" + port);
             return true;
         } catch (Throwable e) {
-            listener.onStatus("连接失败: " + describe(e));
+            if (control) listener.onStatus("连接失败: " + describe(e));
             running = false;
             return false;
         }
@@ -111,24 +124,25 @@ public class NetClient {
                     in.readUnsignedByte();           // flags
                     in.readUnsignedShort();          // reserved
                     int len = in.readInt();          // big endian
-                    if (len < 0 || len > 8 * 1024 * 1024) {
+                    if (len < 0 || len > 16 * 1024 * 1024) {
                         listener.onStatus("协议错误: len=" + len + " type=" + type);
                         break;
                     }
                     byte[] payload = readFully(in, len);
                     ByteBuffer bb = ByteBuffer.wrap(payload).order(ByteOrder.BIG_ENDIAN);
-                    if (type == 0x01) {              // SnapHeader = 20 bytes
+                    if (type == MSG_FRAME_FULL) {
                         if (len < 20) continue;
-                        int screenW = bb.getInt(), screenH = bb.getInt();
-                        int imgW = bb.getInt(), imgH = bb.getInt();
-                        bb.getInt();                 // seq
-                        listener.onFrame(type, 0, 0, screenW, screenH, imgW, imgH,
+                        int sw = bb.getInt(), sh = bb.getInt();
+                        int iw = bb.getInt(), ih = bb.getInt();
+                        int seq = bb.getInt();
+                        listener.onFrame(type, 0, 0, sw, sh, iw, ih, seq,
                                          Arrays.copyOfRange(payload, 20, len));
-                    } else if (type == 0x02) {       // RoiHeader = 28 bytes
+                    } else if (type == MSG_FRAME_ROI || type == MSG_FRAME_DIFF) {
                         if (len < 28) continue;
                         int rx = bb.getInt(), ry = bb.getInt(), rw = bb.getInt(), rh = bb.getInt();
-                        int imgW = bb.getInt(), imgH = bb.getInt();
-                        listener.onFrame(type, rx, ry, rw, rh, imgW, imgH,
+                        int iw = bb.getInt(), ih = bb.getInt();
+                        int seq = bb.getInt();
+                        listener.onFrame(type, rx, ry, rw, rh, iw, ih, seq,
                                          Arrays.copyOfRange(payload, 28, len));
                     }
                 }
@@ -151,6 +165,7 @@ public class NetClient {
     }
 
     private void queueMsg(int type, byte[] payload) {
+        if (!control) return;
         ByteBuffer b = ByteBuffer.allocate(12 + payload.length).order(ByteOrder.BIG_ENDIAN);
         b.put(new byte[] { 'P', 'P', 'E', 'N' });
         b.put((byte) type); b.put((byte) 0); b.putShort((short) 0);
@@ -168,6 +183,20 @@ public class NetClient {
         queueMsg(type, p.array());
     }
 
+    /** Each point is {x, y, action, button}. Flushed as one message on pen-up. */
+    public void sendPenBatch(ArrayList<int[]> points) {
+        if (points == null || points.isEmpty()) return;
+        ByteBuffer p = ByteBuffer.allocate(2 + points.size() * 10).order(ByteOrder.BIG_ENDIAN);
+        p.putShort((short) points.size());
+        for (int i = 0; i < points.size(); i++) {
+            int[] e = points.get(i);
+            p.putShort((short) e[0]); p.putShort((short) e[1]);
+            p.put((byte) e[2]); p.put((byte) e[3]);
+            p.putShort((short) 0); p.putShort((short) 0);
+        }
+        queueMsg(MSG_PEN_BATCH, p.array());
+    }
+
     public void sendViewport(int x, int y, int w, int h) {
         ByteBuffer p = ByteBuffer.allocate(16).order(ByteOrder.BIG_ENDIAN);
         p.putInt(x); p.putInt(y); p.putInt(w); p.putInt(h);
@@ -181,7 +210,10 @@ public class NetClient {
         p.put((byte) c.fps);
         p.put((byte) (c.stylusMode ? 1 : 0));
         p.putShort((short) c.scale);
-        p.putShort((short) 0);
+        int flags = (c.batchPen ? 1 : 0) | (c.diffMode ? 2 : 0)
+                 | ((c.mouseMode & 0x03) << 2);
+        p.put((byte) flags);
+        p.put((byte) c.streams);
         queueMsg(MSG_CONFIG, p.array());
     }
 }
